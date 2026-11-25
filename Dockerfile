@@ -7,9 +7,9 @@ FROM ubuntu:26.04@sha256:513c074113a871b51a8d16ab445c88779d6452d937a164fb5cc479f
 
 LABEL maintainer="Alessandro Hecht <alessandro@fabricadigital.com.br>"
 
-# Última da série 3.10 (publicada em 12/08/2026). A série é requisito do produto;
+# Última da série 3.10 (publicada em 01/10/2026). A série é requisito do produto;
 # só o patch sobe.
-ARG PYTHON_VERSION_TAG=3.10.21
+ARG PYTHON_VERSION_TAG=3.10.22
 ARG LINK_PYTHON_TO_PYTHON3=0
 ARG TARGETPLATFORM
 
@@ -74,12 +74,13 @@ RUN set -ex \
 # O download_webdriver.py usa ChromeType.CHROMIUM, entao o navegador precisa ser o Chromium real.
 # Pinning garante que chromium* venha do PPA mesmo se o nome existir em outros repositorios.
 RUN set -ex \
-    && add-apt-repository -y ppa:xtradeb/apps \
+    && add-apt-repository --no-update -y ppa:xtradeb/apps \
     && printf "Package: chromium*\nPin: release o=LP-PPA-xtradeb-apps\nPin-Priority: 700\n" \
         > /etc/apt/preferences.d/xtradeb-chromium \
-    && apt-get -qq -y update \
-    && DEBIAN_FRONTEND=noninteractive apt-get -qq -y install --no-install-recommends \
-        chromium \
+    && apt-get -qq -y -o Acquire::Retries=6 update \
+    && DEBIAN_FRONTEND=noninteractive apt-get -qq -y \
+        -o Acquire::Retries=6 \
+        install --no-install-recommends chromium \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 
