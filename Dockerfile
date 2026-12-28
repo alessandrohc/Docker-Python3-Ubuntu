@@ -3,13 +3,13 @@
 # diferentes, sem que uma linha mude. Atualizar é manual. Para subir:
 #   docker pull ubuntu:26.04 \
 #     && docker image inspect ubuntu:26.04 --format '{{index .RepoDigests 0}}'
-FROM ubuntu:26.04@sha256:513c074113a871b51a8d16ab445c88779d6452d937a164fb5cc479f32668a41d
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 LABEL maintainer="Alessandro Hecht <alessandro@fabricadigital.com.br>"
 
-# Última da série 3.10 (publicada em 01/10/2026). A série é requisito do produto;
-# só o patch sobe.
-ARG PYTHON_VERSION_TAG=3.10.22
+# Última da série 3.14 do python.org em 28/12/2026. A série é requisito do produto
+# (#6896); só o patch sobe.
+ARG PYTHON_VERSION_TAG=3.14.11
 ARG LINK_PYTHON_TO_PYTHON3=0
 ARG TARGETPLATFORM
 
@@ -32,6 +32,9 @@ RUN set -ex \
         libgdbm-dev \
         libgdbm-compat-dev \
         liblzma-dev \
+        # libzstd-dev: sem ele o CPython 3.14 pula o módulo compression.zstd no
+        # build, sem erro (#9776).
+        libzstd-dev \
         libncurses5-dev \
         libreadline-dev \
         libsqlite3-dev \
@@ -124,7 +127,10 @@ Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n" \
     fi
 
 # Instalação do Python usando script customizado.
-# ldconfig e necessario porque o CPython e compilado com --enable-shared (libpython3.x.so em /usr/lib).
+# ldconfig e necessario porque o CPython e compilado com --enable-shared (libpython3.x.so em /usr/local/lib).
+# O interpretador também grava esse caminho como rpath (install_python.sh): a imagem
+# já traz uma libpython3.14.so.1.0 do Ubuntu, de mesmo nome, e o ldconfig roda só
+# depois do script.
 COPY install_python.sh install_python.sh
 RUN bash install_python.sh ${PYTHON_VERSION_TAG} ${LINK_PYTHON_TO_PYTHON3} \
     && ldconfig \

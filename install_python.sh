@@ -59,8 +59,14 @@ function build_cpython () {
     printf "\n### ./configure --help\n"
     ./configure --help
     printf "\n### ./configure\n"
+    # O LDFLAGS grava o caminho da libpython no próprio interpretador (rpath). A
+    # imagem já traz uma libpython3.14.so.1.0 do Ubuntu, de mesmo nome, e o
+    # ldconfig do Dockerfile só roda depois deste script: sem o rpath, o
+    # interpretador compilado (e o pip3 deste script) poderia carregar a do
+    # Ubuntu (#9776).
     ./configure --prefix="${1}" \
         --exec_prefix="${1}" \
+        LDFLAGS="-Wl,-rpath,${1}/lib" \
         --with-ensurepip \
         --enable-optimizations \
         --with-lto \
@@ -116,7 +122,7 @@ function main() {
     # Fallback só para invocação manual sem argumento. A fonte da verdade é o ARG
     # PYTHON_VERSION_TAG do Dockerfile, que sempre passa a versão — este valor
     # tinha ficado em 3.10.13 e envelheceu em silêncio por isso.
-    PYTHON_VERSION_TAG=3.10.21
+    PYTHON_VERSION_TAG=3.14.11
     LINK_PYTHON_TO_PYTHON3=0 # By default don't link so as to reserve python for Python 2
     if [[ $# -gt 0 ]]; then
         PYTHON_VERSION_TAG="${1}"
@@ -129,7 +135,10 @@ function main() {
     NPROC="$(set_num_processors)"
     download_cpython "${PYTHON_VERSION_TAG}"
     cd Python-"${PYTHON_VERSION_TAG}"
-    build_cpython /usr "${PYTHON_VERSION_TAG}"
+    # Prefixo /usr/local (e não /usr): em /usr o make install sobrescreveria o
+    # /usr/bin/python3.14 e a /usr/lib/python3.14 do Ubuntu, que são de pacotes do
+    # sistema (apt, add-apt-repository). /usr/local/bin vem antes no PATH (#9776).
+    build_cpython /usr/local "${PYTHON_VERSION_TAG}"
     update_pip
 
     if [[ "${LINK_PYTHON_TO_PYTHON3}" -eq 1 ]]; then
@@ -153,7 +162,7 @@ function main() {
 #      devolvia sucesso mesmo depois de tudo quebrar.
 function verify_install () {
     local expected="${1}"
-    local binary="/usr/bin/python${expected%.*}"
+    local binary="/usr/local/bin/python${expected%.*}"
 
     if [[ ! -x "${binary}" ]]; then
         printf "\n### ERRO: %s nao existe -- a compilacao nao produziu o interpretador\n" "${binary}" >&2
